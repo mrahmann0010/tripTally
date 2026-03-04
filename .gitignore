@@ -21,3 +21,13 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# IDEs and editors
+.idea/
+.vscode/
+
+# MacOS
+.DS_Store
+
+# Local History for Visual Studio Code
+.history/

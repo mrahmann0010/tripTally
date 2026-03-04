@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trip Tally — Industry-Grade Refactor Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Epilogue:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #0e0f14;
+  --bg-2:    #161820;
+  --bg-3:    #1e2029;
+  --bg-4:    #272a36;
+  --text-1:  #eef0f7;
+  --text-2:  #8b90a8;
+  --text-3:  #52566a;
+  --border:  rgba(238,240,247,0.07);
+  --border-2:rgba(238,240,247,0.13);
+  --teal:    #2dd4bf;
+  --teal-bg: rgba(45,212,191,0.09);
+  --amber:   #f59e0b;
+  --amber-bg:rgba(245,158,11,0.09);
+  --red:     #f87171;
+  --red-bg:  rgba(248,113,113,0.09);
+  --violet:  #a78bfa;
+  --violet-bg:rgba(167,139,250,0.09);
+  --green:   #4ade80;
+  --green-bg:rgba(74,222,128,0.09);
+
+  --font-head: 'Syne', sans-serif;
+  --font-body: 'Epilogue', sans-serif;
+  --ease: cubic-bezier(0.16,1,0.3,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text-1);
+  font-family:var(--font-body);
+  font-size:13px;
+  line-height:1.7;
+  overflow-x:hidden;
+}
+body::before{
+  content:'';
+  position:fixed;
+  top:-300px;right:-300px;
+  width:700px;height:700px;
+  background:radial-gradient(circle,rgba(45,212,191,0.04) 0%,transparent 65%);
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:9999;opacity:0.5;
+}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:230px;
+  border-right:1px solid var(--border);
+  padding:28px 20px;
+  display:flex;flex-direction:column;
+  z-index:100;background:var(--bg);
+}
+.sidebar-brand{
+  font-family:var(--font-head);
+  font-size:16px;font-weight:700;
+  color:var(--text-1);margin-bottom:4px;
+  display:flex;align-items:center;gap:8px;
+}
+.brand-icon{
+  width:26px;height:26px;border-radius:6px;
+  background:var(--teal-bg);border:1px solid rgba(45,212,191,0.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;
+}
+.sidebar-sub{font-size:10px;color:var(--text-3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:36px;}
+.nav-group{margin-bottom:24px;}
+.nav-group-label{font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-3);padding-left:8px;margin-bottom:8px;}
+.nav-item{
+  display:block;padding:6px 8px;font-size:11px;
+  color:var(--text-2);border-radius:4px;
+  text-decoration:none;cursor:pointer;
+  transition:all 0.15s ease;border:none;background:none;width:100%;text-align:left;
+}
+.nav-item:hover{color:var(--text-1);background:var(--border);}
+.nav-item.active{color:var(--teal);}
+.sidebar-foot{margin-top:auto;padding-top:20px;border-top:1px solid var(--border);}
+.foot-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:9px;color:var(--text-3);letter-spacing:0.08em;
+}
+.foot-dot{width:5px;height:5px;border-radius:50%;background:var(--teal);animation:pulse 2s ease infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(45,212,191,0.4);}50%{box-shadow:0 0 0 5px rgba(45,212,191,0);}}
+
+/* ── MAIN ── */
+.main{margin-left:230px;min-height:100vh;position:relative;z-index:1;}
+
+/* ── PAGE HEADER ── */
+.page-header{
+  padding:56px 60px 44px;
+  border-bottom:1px solid var(--border);
+  position:relative;overflow:hidden;
+}
+.page-header::after{
+  content:'';position:absolute;
+  bottom:-80px;right:60px;
+  font-family:var(--font-head);font-size:180px;font-weight:800;
+  color:rgba(45,212,191,0.03);letter-spacing:-0.05em;
+  content:'Refactor';white-space:nowrap;pointer-events:none;
+}
+.eyebrow{font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.eyebrow::before{content:'';display:inline-block;width:18px;height:1px;background:var(--text-3);}
+.page-title{font-family:var(--font-head);font-size:clamp(32px,4vw,56px);font-weight:800;line-height:1.05;letter-spacing:-0.03em;color:var(--text-1);margin-bottom:20px;}
+.page-title span{color:var(--teal);}
+.chips{display:flex;gap:8px;flex-wrap:wrap;}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border:1px solid var(--border-2);border-radius:100px;font-size:10px;color:var(--text-2);letter-spacing:0.05em;}
+.chip.hi{border-color:rgba(45,212,191,0.25);color:var(--teal);}
+
+/* ── SECTION ── */
+.sec{padding:56px 60px;border-bottom:1px solid var(--border);}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:36px;}
+.sec-num{font-size:10px;color:var(--text-3);letter-spacing:0.1em;font-family:var(--font-head);width:28px;flex-shrink:0;}
+.sec-title{font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--text-1);letter-spacing:-0.02em;}
+
+/* ── GRID UTILITIES ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+
+/* ── CELL ── */
+.cell{
+  background:var(--bg-2);border:1px solid var(--border);
+  border-radius:8px;padding:22px;
+  transition:border-color 0.2s ease,background 0.2s ease;
+}
+.cell:hover{border-color:var(--border-2);background:var(--bg-3);}
+.cell-tag{font-size:9px;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:10px;}
+.cell-title{font-family:var(--font-head);font-size:13px;font-weight:600;color:var(--text-1);margin-bottom:8px;}
+.cell-body{font-size:11px;color:var(--text-2);line-height:1.65;}
+
+/* ── TAG PILLS ── */
+.tag{display:inline-block;padding:2px 8px;border-radius:3px;font-size:9px;letter-spacing:0.08em;text-transform:uppercase;font-weight:500;}
+.tg{background:var(--teal-bg);color:var(--teal);}
+.ta{background:var(--amber-bg);color:var(--amber);}
+.tr{background:var(--red-bg);color:var(--red);}
+.tv{background:var(--violet-bg);color:var(--violet);}
+.tgr{background:var(--green-bg);color:var(--green);}
+
+/* ── SCORE BARS ── */
+.score-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;}
+.score-label{font-size:11px;color:var(--text-2);width:160px;flex-shrink:0;}
+.score-track{flex:1;height:3px;background:var(--border-2);border-radius:2px;overflow:hidden;}
+.score-fill{height:100%;border-radius:2px;background:var(--teal);}
+.score-fill.warn{background:var(--amber);}
+.score-fill.bad{background:var(--red);}
+.score-val{font-size:10px;color:var(--text-3);width:28px;text-align:right;}
+
+/* ── FILE TREE ── */
+.tree{background:var(--bg-2);border:1px solid var(--border);border-radius:8px;padding:20px 24px;font-size:11px;line-height:2;}
+.tree-line{display:flex;align-items:center;gap:8px;color:var(--text-2);}
+.tree-line.dir{color:var(--teal);font-weight:500;}
+.tree-line.new::after{content:'NEW';font-size:8px;letter-spacing:0.1em;background:var(--teal-bg);color:var(--teal);padding:1px 5px;border-radius:2px;margin-left:6px;}
+.tree-line.del{color:var(--red);text-decoration:line-through;opacity:0.6;}
+.tree-line.mod::after{content:'MODIFY';font-size:8px;letter-spacing:0.1em;background:var(--amber-bg);color:var(--amber);padding:1px 5px;border-radius:2px;margin-left:6px;}
+.indent-1{padding-left:16px;}
+.indent-2{padding-left:32px;}
+.indent-3{padding-left:48px;}
+
+/* ── FEATURE CARDS ── */
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.feat-card{
+  border:1px solid var(--border);border-radius:8px;padding:20px;
+  position:relative;overflow:hidden;
+  transition:border-color 0.2s ease;
+}
+.feat-card:hover{border-color:var(--border-2);}
+.feat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.feat-card.f1::before{background:var(--teal);}
+.feat-card.f2::before{background:var(--amber);}
+.feat-card.f3::before{background:var(--violet);}
+.feat-card.f4::before{background:var(--green);}
+.feat-card.f5::before{background:var(--red);}
+.feat-card.f6::before{background:linear-gradient(90deg,var(--teal),var(--violet));}
+.feat-icon{font-size:22px;margin-bottom:12px;}
+.feat-title{font-family:var(--font-head);font-size:13px;font-weight:600;color:var(--text-1);margin-bottom:8px;}
+.feat-body{font-size:11px;color:var(--text-2);line-height:1.6;}
+.feat-items{margin-top:12px;display:flex;flex-direction:column;gap:5px;}
+.feat-item{font-size:10px;color:var(--text-2);display:flex;align-items:flex-start;gap:6px;}
+.feat-item::before{content:'→';color:var(--text-3);flex-shrink:0;}
+
+/* ── ARCH DIAGRAM ── */
+.arch{border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.arch-row{display:grid;border-bottom:1px solid var(--border);}
+.arch-row:last-child{border-bottom:none;}
+.arch-row.c1{grid-template-columns:1fr;}
+.arch-row.c2{grid-template-columns:1fr 1fr;}
+.arch-row.c3{grid-template-columns:1fr 1fr 1fr;}
+.arch-row.c4{grid-template-columns:1fr 1fr 1fr 1fr;}
+.arch-row.c5{grid-template-columns:1fr 1fr 1fr 1fr 1fr;}
+.arch-cell{padding:16px 20px;border-right:1px solid var(--border);transition:background 0.2s ease;}
+.arch-cell:last-child{border-right:none;}
+.arch-cell:hover{background:var(--bg-3);}
+.arch-cell-label{font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px;}
+.arch-cell-title{font-family:var(--font-head);font-size:12px;font-weight:600;color:var(--text-1);margin-bottom:4px;}
+.arch-pills{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;}
+.apill{display:inline-block;padding:2px 7px;border:1px solid var(--border-2);border-radius:3px;font-size:9px;color:var(--text-2);}
+.apill.t{border-color:rgba(45,212,191,0.25);color:var(--teal);}
+.apill.a{border-color:rgba(245,158,11,0.25);color:var(--amber);}
+.apill.v{border-color:rgba(167,139,250,0.25);color:var(--violet);}
+
+/* ── COMPARISON TABLE ── */
+.comp-table{width:100%;border-collapse:collapse;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.comp-table th{padding:12px 18px;text-align:left;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-3);background:var(--bg-3);border-bottom:1px solid var(--border);font-weight:400;}
+.comp-table td{padding:12px 18px;font-size:11px;color:var(--text-2);border-bottom:1px solid var(--border);vertical-align:top;}
+.comp-table tr:last-child td{border-bottom:none;}
+.comp-table tr:hover td{background:var(--bg-2);}
+td.fn{color:var(--text-1);font-size:12px;}
+.ck{color:var(--teal);}
+.cx{color:var(--red);}
+.cp{color:var(--amber);}
+
+/* ── DIVIDER ── */
+.div{display:flex;align-items:center;gap:10px;margin:28px 0;color:var(--text-3);font-size:9px;letter-spacing:0.12em;text-transform:uppercase;}
+.div::before,.div::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* ── PALETTE ── */
+.pal{display:flex;gap:8px;flex-wrap:wrap;}
+.swatch-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.swatch{width:48px;height:48px;border-radius:6px;border:1px solid var(--border);}
+.swatch-name{font-size:9px;color:var(--text-3);text-align:center;line-height:1.4;}
+
+/* ── VISUAL MOCKUP ── */
+.mockup{
+  background:var(--bg-3);border:1px solid var(--border);
+  border-radius:10px;overflow:hidden;
+}
+.mockup-bar{
+  background:var(--bg-4);padding:10px 16px;
+  display:flex;align-items:center;gap:6px;
+  border-bottom:1px solid var(--border);
+}
+.dot-r{width:8px;height:8px;border-radius:50%;background:var(--red);opacity:0.7;}
+.dot-a{width:8px;height:8px;border-radius:50%;background:var(--amber);opacity:0.7;}
+.dot-g{width:8px;height:8px;border-radius:50%;background:var(--green);opacity:0.7;}
+.mockup-body{padding:20px;}
+.mock-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;}
+.mock-title{font-family:var(--font-head);font-size:16px;font-weight:800;color:var(--text-1);}
+.mock-title span{color:var(--teal);}
+.mock-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:var(--teal-bg);border:1px solid rgba(45,212,191,0.2);border-radius:100px;font-size:9px;color:var(--teal);}
+.mock-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;}
+.mock-stat{background:var(--bg-2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;}
+.mock-stat-val{font-family:var(--font-head);font-size:18px;font-weight:700;color:var(--text-1);}
+.mock-stat-val span{color:var(--teal);font-size:12px;}
+.mock-stat-label{font-size:9px;color:var(--text-3);letter-spacing:0.08em;text-transform:uppercase;margin-top:2px;}
+.mock-form{background:var(--bg-2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:1fr 80px 100px 36px;gap:8px;align-items:center;}
+.mock-input{background:var(--bg-4);border:1px solid var(--border);border-radius:4px;padding:6px 10px;font-size:10px;color:var(--text-2);}
+.mock-btn{background:var(--teal);color:var(--bg);border-radius:4px;padding:6px 12px;font-size:9px;font-weight:700;text-align:center;letter-spacing:0.08em;text-transform:uppercase;}
+.mock-list{display:flex;flex-direction:column;gap:6px;}
+.mock-item{background:var(--bg-2);border:1px solid var(--border);border-radius:5px;padding:9px 12px;display:flex;align-items:center;justify-content:space-between;}
+.mock-item-name{font-size:11px;color:var(--text-1);}
+.mock-item-cat{font-size:8px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-3);margin-top:1px;}
+.mock-item-amt{font-family:var(--font-head);font-size:13px;font-weight:700;color:var(--teal);}
+
+@media(max-width:900px){
+  .sidebar{display:none;}
+  .main{margin-left:0;}
+  .sec,.page-header{padding:36px 24px;}
+  .g2,.g3,.g4,.feat-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-brand"><div class="brand-icon">✈</div>Trip Tally</div>
+  <div class="sidebar-sub">Refactor Blueprint v1.0</div>
+
+  <div class="nav-group">
+    <div class="nav-group-label">Diagnosis</div>
+    <a href="#audit" class="nav-item active">01 — Code Audit</a>
+    <a href="#scores" class="nav-item">02 — Quality Scores</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Architecture</div>
+    <a href="#structure" class="nav-item">03 — New File Structure</a>
+    <a href="#components" class="nav-item">04 — Component Map</a>
+    <a href="#state" class="nav-item">05 — State Architecture</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Product</div>
+    <a href="#features" class="nav-item">06 — New Features</a>
+    <a href="#visual" class="nav-item">07 — Visual System</a>
+    <a href="#mockup" class="nav-item">08 — UI Mockup</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Delivery</div>
+    <a href="#roadmap" class="nav-item">09 — Roadmap</a>
+    <a href="#compare" class="nav-item">10 — Before vs After</a>
+  </div>
+
+  <div class="sidebar-foot">
+    <div class="foot-badge"><div class="foot-dot"></div>Blueprint Ready</div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- HEADER -->
+  <div class="page-header">
+    <div class="eyebrow">Trip Tally — Industry-Grade Refactor</div>
+    <h1 class="page-title">From Prototype to<br><span>Production.</span></h1>
+    <div class="chips">
+      <span class="chip hi">React 18</span>
+      <span class="chip">CRA → Vite</span>
+      <span class="chip">localStorage Persistence</span>
+      <span class="chip">Multi-Trip Support</span>
+      <span class="chip">Charts & Analytics</span>
+      <span class="chip">PWA Ready</span>
+    </div>
+  </div>
+
+  <!-- 01 CODE AUDIT -->
+  <section class="sec" id="audit">
+    <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Current Code Audit</h2></div>
+
+    <div class="g3" style="margin-bottom:16px;">
+      <div class="cell">
+        <div class="tag tr" style="margin-bottom:10px;">Critical Bug</div>
+        <div class="cell-title">Wrong key prop</div>
+        <div class="cell-body"><code style="color:var(--red);font-size:10px;">key={item.name}</code> — <code>name</code> doesn't exist on expense objects. Should be <code style="color:var(--teal);">key={item.id}</code>. This causes silent React reconciliation bugs and potential UI desync on delete.</div>
+      </div>
+      <div class="cell">
+        <div class="tag tr" style="margin-bottom:10px;">Critical Bug</div>
+        <div class="cell-title">No input validation</div>
+        <div class="cell-body">Cost field accepts letters, negative numbers, and zero. No guard on empty description beyond a basic check. Submitting bad data silently corrupts the expense list and breaks totals.</div>
+      </div>
+      <div class="cell">
+        <div class="tag ta" style="margin-bottom:10px;">Architecture</div>
+        <div class="cell-title">Everything in App.js</div>
+        <div class="cell-body">All components, types, helpers, and styles live in one monolithic file. Impossible to test in isolation, hard to maintain, and completely unscalable beyond ~5 components.</div>
+      </div>
+      <div class="cell">
+        <div class="tag ta" style="margin-bottom:10px;">Architecture</div>
+        <div class="cell-title">No state persistence</div>
+        <div class="cell-body">Refresh = lose everything. For an expense tracker this is a functional failure. Users recording trip expenses expect their data to survive a page reload or accidental tab close.</div>
+      </div>
+      <div class="cell">
+        <div class="tag ta" style="margin-bottom:10px;">Code Quality</div>
+        <div class="cell-title">Unused dependencies</div>
+        <div class="cell-body"><code style="color:var(--amber);font-size:10px;">axios</code>, <code style="color:var(--amber);font-size:10px;">@fortawesome</code> are installed but never imported. They bloat the bundle and create security surface area with no benefit.</div>
+      </div>
+      <div class="cell">
+        <div class="tag tr" style="margin-bottom:10px;">Accessibility</div>
+        <div class="cell-title">No semantic HTML or ARIA</div>
+        <div class="cell-body">No <code style="color:var(--red);font-size:10px;">&lt;label&gt;</code> elements tied to inputs, no landmarks (<code>main</code>, <code>nav</code>), no keyboard navigation support, no screen reader context on interactive elements.</div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="cell">
+        <div class="tag tgr" style="margin-bottom:10px;">✓ Keep</div>
+        <div class="cell-title">Clean hook usage</div>
+        <div class="cell-body">useState is used correctly and idiomatically. Lifting state to DataPart is the right call. These patterns translate directly into the refactored version.</div>
+      </div>
+      <div class="cell">
+        <div class="tag tgr" style="margin-bottom:10px;">✓ Keep</div>
+        <div class="cell-title">Feature completeness</div>
+        <div class="cell-body">Add / delete / categorise / total / clear is a solid MVP feature set. The refactor preserves all of this and extends it, never replaces it.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 QUALITY SCORES -->
+  <section class="sec" id="scores">
+    <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">Quality Scores — Now vs Target</h2></div>
+
+    <div class="g2">
+      <div>
+        <div class="div">Current</div>
+        <div class="score-row"><div class="score-label">Code Organisation</div><div class="score-track"><div class="score-fill bad" style="width:20%"></div></div><div class="score-val">20</div></div>
+        <div class="score-row"><div class="score-label">Correctness (bugs)</div><div class="score-track"><div class="score-fill bad" style="width:55%"></div></div><div class="score-val">55</div></div>
+        <div class="score-row"><div class="score-label">UX & Features</div><div class="score-track"><div class="score-fill bad" style="width:35%"></div></div><div class="score-val">35</div></div>
+        <div class="score-row"><div class="score-label">Accessibility</div><div class="score-track"><div class="score-fill bad" style="width:15%"></div></div><div class="score-val">15</div></div>
+        <div class="score-row"><div class="score-label">Visual Design</div><div class="score-track"><div class="score-fill warn" style="width:40%"></div></div><div class="score-val">40</div></div>
+        <div class="score-row"><div class="score-label">Data Persistence</div><div class="score-track"><div class="score-fill bad" style="width:0%"></div></div><div class="score-val">0</div></div>
+        <div class="score-row"><div class="score-label">Performance</div><div class="score-track"><div class="score-fill warn" style="width:60%"></div></div><div class="score-val">60</div></div>
+        <div class="score-row"><div class="score-label">Testability</div><div class="score-track"><div class="score-fill bad" style="width:0%"></div></div><div class="score-val">0</div></div>
+      </div>
+      <div>
+        <div class="div">Target After Refactor</div>
+        <div class="score-row"><div class="score-label">Code Organisation</div><div class="score-track"><div class="score-fill" style="width:95%"></div></div><div class="score-val">95</div></div>
+        <div class="score-row"><div class="score-label">Correctness (bugs)</div><div class="score-track"><div class="score-fill" style="width:97%"></div></div><div class="score-val">97</div></div>
+        <div class="score-row"><div class="score-label">UX & Features</div><div class="score-track"><div class="score-fill" style="width:90%"></div></div><div class="score-val">90</div></div>
+        <div class="score-row"><div class="score-label">Accessibility</div><div class="score-track"><div class="score-fill" style="width:92%"></div></div><div class="score-val">92</div></div>
+        <div class="score-row"><div class="score-label">Visual Design</div><div class="score-track"><div class="score-fill" style="width:93%"></div></div><div class="score-val">93</div></div>
+        <div class="score-row"><div class="score-label">Data Persistence</div><div class="score-track"><div class="score-fill" style="width:95%"></div></div><div class="score-val">95</div></div>
+        <div class="score-row"><div class="score-label">Performance</div><div class="score-track"><div class="score-fill" style="width:94%"></div></div><div class="score-val">94</div></div>
+        <div class="score-row"><div class="score-label">Testability</div><div class="score-track"><div class="score-fill" style="width:85%"></div></div><div class="score-val">85</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 FILE STRUCTURE -->
+  <section class="sec" id="structure">
+    <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">New File Structure</h2></div>
+
+    <div class="g2">
+      <div>
+        <div class="div">Before — everything in one file</div>
+        <div class="tree">
+          <div class="tree-line dir">src/</div>
+          <div class="tree-line indent-1 del">App.js &nbsp;(all 400+ lines)</div>
+          <div class="tree-line indent-1">index.js</div>
+          <div class="tree-line indent-1 del">index.css &nbsp;(global dump)</div>
+          <div class="tree-line dir">public/</div>
+          <div class="tree-line indent-1">index.html</div>
+        </div>
+      </div>
+      <div>
+        <div class="div">After — feature-based, modular</div>
+        <div class="tree">
+          <div class="tree-line dir">src/</div>
+          <div class="tree-line indent-1 dir new">components/</div>
+          <div class="tree-line indent-2 new">ExpenseForm.jsx</div>
+          <div class="tree-line indent-2 new">ExpenseList.jsx</div>
+          <div class="tree-line indent-2 new">ExpenseItem.jsx</div>
+          <div class="tree-line indent-2 new">SummaryPanel.jsx</div>
+          <div class="tree-line indent-2 new">CategoryBreakdown.jsx</div>
+          <div class="tree-line indent-2 new">TripSelector.jsx</div>
+          <div class="tree-line indent-2 new">BudgetMeter.jsx</div>
+          <div class="tree-line indent-2 new">SpendingChart.jsx</div>
+          <div class="tree-line indent-2 new">EmptyState.jsx</div>
+          <div class="tree-line indent-2 new">Navbar.jsx</div>
+          <div class="tree-line indent-1 dir new">hooks/</div>
+          <div class="tree-line indent-2 new">useExpenses.js</div>
+          <div class="tree-line indent-2 new">useLocalStorage.js</div>
+          <div class="tree-line indent-2 new">useCurrency.js</div>
+          <div class="tree-line indent-1 dir new">utils/</div>
+          <div class="tree-line indent-2 new">calculations.js</div>
+          <div class="tree-line indent-2 new">formatters.js</div>
+          <div class="tree-line indent-2 new">validators.js</div>
+          <div class="tree-line indent-1 dir new">constants/</div>
+          <div class="tree-line indent-2 new">categories.js</div>
+          <div class="tree-line indent-2 new">currencies.js</div>
+          <div class="tree-line indent-1 dir new">styles/</div>
+          <div class="tree-line indent-2 new">tokens.css</div>
+          <div class="tree-line indent-2 mod">index.css</div>
+          <div class="tree-line indent-1 dir new">__tests__/</div>
+          <div class="tree-line indent-2 new">calculations.test.js</div>
+          <div class="tree-line indent-2 new">validators.test.js</div>
+          <div class="tree-line indent-2 new">useExpenses.test.js</div>
+          <div class="tree-line indent-1 mod">App.jsx</div>
+          <div class="tree-line indent-1">main.jsx</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 COMPONENT MAP -->
+  <section class="sec" id="components">
+    <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Component Architecture Map</h2></div>
+
+    <div class="arch">
+      <div class="arch-row c1">
+        <div class="arch-cell" style="background:rgba(45,212,191,0.04);text-align:center;">
+          <div class="arch-cell-label">Root</div>
+          <div class="arch-cell-title">App.jsx — Providers, layout shell, theme, trip context</div>
+        </div>
+      </div>
+      <div class="arch-row c2">
+        <div class="arch-cell">
+          <div class="arch-cell-label">Navigation</div>
+          <div class="arch-cell-title">Navbar</div>
+          <div class="arch-pills">
+            <span class="apill t">Trip selector</span>
+            <span class="apill">Theme toggle</span>
+            <span class="apill">Currency picker</span>
+            <span class="apill">Export button</span>
+          </div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Page Layout</div>
+          <div class="arch-cell-title">MainLayout</div>
+          <div class="arch-pills">
+            <span class="apill">Left panel (form+list)</span>
+            <span class="apill">Right panel (summary)</span>
+            <span class="apill t">Responsive stack</span>
+          </div>
+        </div>
+      </div>
+      <div class="arch-row c3">
+        <div class="arch-cell">
+          <div class="arch-cell-label">Input</div>
+          <div class="arch-cell-title">ExpenseForm</div>
+          <div class="arch-pills">
+            <span class="apill t">Description input</span>
+            <span class="apill">Amount + currency</span>
+            <span class="apill">Category select</span>
+            <span class="apill">Date picker</span>
+            <span class="apill a">Validation</span>
+          </div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Data</div>
+          <div class="arch-cell-title">ExpenseList</div>
+          <div class="arch-pills">
+            <span class="apill">Sort controls</span>
+            <span class="apill">Filter by category</span>
+            <span class="apill t">Search</span>
+            <span class="apill">ExpenseItem ×n</span>
+            <span class="apill a">EmptyState</span>
+          </div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Analytics</div>
+          <div class="arch-cell-title">SummaryPanel</div>
+          <div class="arch-pills">
+            <span class="apill t">Total + budget %</span>
+            <span class="apill">BudgetMeter</span>
+            <span class="apill">CategoryBreakdown</span>
+            <span class="apill v">SpendingChart</span>
+          </div>
+        </div>
+      </div>
+      <div class="arch-row c5">
+        <div class="arch-cell">
+          <div class="arch-cell-label">Item</div>
+          <div class="arch-cell-title">ExpenseItem</div>
+          <div class="arch-pills"><span class="apill">Edit inline</span><span class="apill t">Delete</span></div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Visual</div>
+          <div class="arch-cell-title">BudgetMeter</div>
+          <div class="arch-pills"><span class="apill v">Progress arc</span><span class="apill">% used</span></div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Visual</div>
+          <div class="arch-cell-title">SpendingChart</div>
+          <div class="arch-pills"><span class="apill v">Donut chart</span><span class="apill">Bar chart</span></div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">UX</div>
+          <div class="arch-cell-title">EmptyState</div>
+          <div class="arch-pills"><span class="apill t">Onboarding msg</span></div>
+        </div>
+        <div class="arch-cell">
+          <div class="arch-cell-label">Trips</div>
+          <div class="arch-cell-title">TripSelector</div>
+          <div class="arch-pills"><span class="apill">Create trip</span><span class="apill t">Switch trip</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 STATE ARCHITECTURE -->
+  <section class="sec" id="state">
+    <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">State Architecture</h2></div>
+
+    <div class="g2" style="margin-bottom:16px;">
+      <div class="cell">
+        <div class="tag tgr" style="margin-bottom:10px;">Custom Hook — useExpenses</div>
+        <div class="cell-title">Single source of truth</div>
+        <div class="cell-body">All expense CRUD logic lives inside <code style="color:var(--teal);font-size:10px;">useExpenses(tripId)</code>. Returns <code style="color:var(--teal);font-size:10px;">{ expenses, addExpense, removeExpense, updateExpense, clearAll, totals, byCategory }</code>. Components call the hook — they never manage expense state directly.</div>
+      </div>
+      <div class="cell">
+        <div class="tag tgr" style="margin-bottom:10px;">Custom Hook — useLocalStorage</div>
+        <div class="cell-title">Automatic persistence</div>
+        <div class="cell-body">A generic <code style="color:var(--teal);font-size:10px;">useLocalStorage(key, initialValue)</code> hook wraps useState and syncs every write to <code>localStorage</code>. <code>useExpenses</code> uses this internally — persistence is invisible to all other components.</div>
+      </div>
+      <div class="cell">
+        <div class="tag tv" style="margin-bottom:10px;">Custom Hook — useCurrency</div>
+        <div class="cell-title">Currency formatting</div>
+        <div class="cell-body">Stores the selected currency code (USD, EUR, GBP, etc.) in localStorage. Exposes a <code style="color:var(--violet);font-size:10px;">format(amount)</code> function using <code>Intl.NumberFormat</code>. Zero external dependencies.</div>
+      </div>
+      <div class="cell">
+        <div class="tag ta" style="margin-bottom:10px;">Multi-Trip State</div>
+        <div class="cell-title">Trip isolation</div>
+        <div class="cell-body">Trips stored as <code style="color:var(--amber);font-size:10px;">trip_[id]_expenses</code> keys in localStorage. A separate <code>trips</code> key holds metadata (name, budget, dates). Switching trips just changes the active <code>tripId</code> passed to <code>useExpenses</code>.</div>
+      </div>
+    </div>
+
+    <div class="cell" style="font-size:11px;color:var(--text-2);">
+      <div class="cell-title" style="margin-bottom:12px;">Data Shape</div>
+      <pre style="background:var(--bg-3);border:1px solid var(--border);border-radius:6px;padding:16px;font-size:10px;color:var(--text-1);overflow:auto;line-height:1.8;">
+<span style="color:var(--text-3);">// Expense object</span>
+<span style="color:var(--teal);">{</span>
+  id:          <span style="color:var(--amber);">"exp_1719432981_abc"</span>,  <span style="color:var(--text-3);">// crypto.randomUUID() or Date.now()+random</span>
+  description: <span style="color:var(--amber);">"Hotel night 1"</span>,
+  amount:      <span style="color:var(--violet);">124.50</span>,              <span style="color:var(--text-3);">// always a number, validated on input</span>
+  category:    <span style="color:var(--amber);">"Accommodation"</span>,
+  date:        <span style="color:var(--amber);">"2024-07-15"</span>,          <span style="color:var(--text-3);">// ISO date string</span>
+  note:        <span style="color:var(--amber);">"Check in late fee"</span>,   <span style="color:var(--text-3);">// optional</span>
+<span style="color:var(--teal);">}</span>
+
+<span style="color:var(--text-3);">// Trip object</span>
+<span style="color:var(--teal);">{</span>
+  id:       <span style="color:var(--amber);">"trip_1719432900_xyz"</span>,
+  name:     <span style="color:var(--amber);">"Tokyo 2024"</span>,
+  budget:   <span style="color:var(--violet);">3000</span>,               <span style="color:var(--text-3);">// 0 = no budget set</span>
+  currency: <span style="color:var(--amber);">"USD"</span>,
+  startDate:<span style="color:var(--amber);">"2024-07-14"</span>,
+  endDate:  <span style="color:var(--amber);">"2024-07-21"</span>,
+  createdAt:<span style="color:var(--amber);">"2024-07-01T10:00:00Z"</span>,
+<span style="color:var(--teal);">}</span></pre>
+    </div>
+  </section>
+
+  <!-- 06 NEW FEATURES -->
+  <section class="sec" id="features">
+    <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">New Features to Add</h2></div>
+
+    <div class="feat-grid">
+      <div class="feat-card f1">
+        <div class="feat-icon">💾</div>
+        <div class="feat-title">localStorage Persistence</div>
+        <div class="feat-body">Expenses survive page refresh, tab close, and browser restart. Zero configuration — automatic via the useLocalStorage hook.</div>
+        <div class="feat-items">
+          <div class="feat-item">Auto-save on every add/delete/edit</div>
+          <div class="feat-item">Restore on mount, no flicker</div>
+          <div class="feat-item">Per-trip storage isolation</div>
+        </div>
+      </div>
+      <div class="feat-card f2">
+        <div class="feat-icon">✈️</div>
+        <div class="feat-title">Multi-Trip Management</div>
+        <div class="feat-body">Create and switch between multiple trips. Each trip has its own expense list, budget, currency, and date range.</div>
+        <div class="feat-items">
+          <div class="feat-item">Create / rename / delete trips</div>
+          <div class="feat-item">Trip overview dashboard</div>
+          <div class="feat-item">Per-trip budget & currency</div>
+        </div>
+      </div>
+      <div class="feat-card f3">
+        <div class="feat-icon">📊</div>
+        <div class="feat-title">Spending Charts</div>
+        <div class="feat-body">Visual breakdown of spending using Recharts. Two views: donut chart by category, bar chart by day.</div>
+        <div class="feat-items">
+          <div class="feat-item">Category donut with legend</div>
+          <div class="feat-item">Daily spend bar chart</div>
+          <div class="feat-item">Toggle between chart types</div>
+        </div>
+      </div>
+      <div class="feat-card f4">
+        <div class="feat-icon">🎯</div>
+        <div class="feat-title">Budget Tracker</div>
+        <div class="feat-body">Set a total budget per trip. A visual progress arc shows remaining budget with colour-coded warnings at 80% and 100%.</div>
+        <div class="feat-items">
+          <div class="feat-item">Animated progress ring</div>
+          <div class="feat-item">Amber warning at 80% spent</div>
+          <div class="feat-item">Red alert at 100%+ overspent</div>
+        </div>
+      </div>
+      <div class="feat-card f5">
+        <div class="feat-icon">🔍</div>
+        <div class="feat-title">Search, Sort & Filter</div>
+        <div class="feat-body">Find any expense instantly. Filter by category, sort by amount or date, search by description keyword.</div>
+        <div class="feat-items">
+          <div class="feat-item">Keyword search with highlight</div>
+          <div class="feat-item">Filter by one or many categories</div>
+          <div class="feat-item">Sort: date, amount, name</div>
+        </div>
+      </div>
+      <div class="feat-card f6">
+        <div class="feat-icon">📤</div>
+        <div class="feat-title">CSV Export</div>
+        <div class="feat-body">Export any trip's expenses to a .csv file. Opens directly in Excel or Google Sheets. No backend required — pure client-side.</div>
+        <div class="feat-items">
+          <div class="feat-item">One-click CSV download</div>
+          <div class="feat-item">Includes all fields + totals row</div>
+          <div class="feat-item">Filename = trip name + date</div>
+        </div>
+      </div>
+      <div class="feat-card f1">
+        <div class="feat-icon">💱</div>
+        <div class="feat-title">Multi-Currency Support</div>
+        <div class="feat-body">Pick a display currency per trip. Amounts are always stored as numbers; the currency symbol and formatting adapts via Intl.NumberFormat.</div>
+        <div class="feat-items">
+          <div class="feat-item">20+ currencies supported</div>
+          <div class="feat-item">Correct locale formatting</div>
+          <div class="feat-item">Symbol shows in form & list</div>
+        </div>
+      </div>
+      <div class="feat-card f2">
+        <div class="feat-icon">✏️</div>
+        <div class="feat-title">Inline Edit</div>
+        <div class="feat-body">Click any expense item to edit it in place. No modal or separate page — the list item transforms into an editable form row on click.</div>
+        <div class="feat-items">
+          <div class="feat-item">Click-to-edit any field</div>
+          <div class="feat-item">Save on Enter, cancel on Esc</div>
+          <div class="feat-item">Validates before saving</div>
+        </div>
+      </div>
+      <div class="feat-card f3">
+        <div class="feat-icon">🌓</div>
+        <div class="feat-title">Dark / Light Theme</div>
+        <div class="feat-body">Full dark and light mode with CSS custom properties. Persisted to localStorage. Defaults to system preference on first visit.</div>
+        <div class="feat-items">
+          <div class="feat-item">Respects prefers-color-scheme</div>
+          <div class="feat-item">Manual toggle in Navbar</div>
+          <div class="feat-item">Zero-flash on reload</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 VISUAL SYSTEM -->
+  <section class="sec" id="visual">
+    <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">Visual Design System</h2></div>
+
+    <div class="div">Aesthetic Direction — "Expedition Log"</div>
+    <div class="cell" style="margin-bottom:24px;">
+      <div class="cell-body" style="font-size:12px;line-height:1.8;">
+        The visual language references a <strong style="color:var(--text-1);">captain's logbook meets modern fintech dashboard.</strong> Dark navy-slate backgrounds, teal as the primary accent (evoking maps, water, travel), warm amber for warnings, and generous whitespace. Typography pairs a bold geometric sans-serif for numbers and headings with a legible body face. The interface should feel <em style="color:var(--teal);">organised and trustworthy</em> — like a tool that takes your money seriously.
+      </div>
+    </div>
+
+    <div class="div">Color Palette</div>
+    <div class="pal" style="margin-bottom:24px;">
+      <div class="swatch-wrap"><div class="swatch" style="background:#0e0f14;"></div><div class="swatch-name">bg-page<br>#0e0f14</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#161820;"></div><div class="swatch-name">bg-surface<br>#161820</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#1e2029;"></div><div class="swatch-name">bg-raised<br>#1e2029</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#272a36;"></div><div class="swatch-name">bg-hover<br>#272a36</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#eef0f7;"></div><div class="swatch-name">text-1<br>#eef0f7</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#8b90a8;"></div><div class="swatch-name">text-2<br>#8b90a8</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#2dd4bf;"></div><div class="swatch-name">accent<br>#2dd4bf</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#f59e0b;"></div><div class="swatch-name">warning<br>#f59e0b</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#f87171;"></div><div class="swatch-name">danger<br>#f87171</div></div>
+      <div class="swatch-wrap"><div class="swatch" style="background:#4ade80;"></div><div class="swatch-name">success<br>#4ade80</div></div>
+    </div>
+
+    <div class="div">Typography</div>
+    <div class="cell">
+      <div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+        <div style="font-size:9px;color:var(--text-3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Display — Syne 700 · −3% tracking</div>
+        <div style="font-family:var(--font-head);font-size:36px;font-weight:700;letter-spacing:-0.03em;color:var(--text-1);">$1,247.50 <span style="color:var(--teal);">spent</span></div>
+      </div>
+      <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+        <div style="font-size:9px;color:var(--text-3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Section Heading — Syne 600</div>
+        <div style="font-family:var(--font-head);font-size:18px;font-weight:600;color:var(--text-1);">Tokyo 2024 · 7 nights</div>
+      </div>
+      <div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+        <div style="font-size:9px;color:var(--text-3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Body — Epilogue 400</div>
+        <div style="font-family:var(--font-body);font-size:13px;color:var(--text-2);line-height:1.7;">Add expenses as you go — your total and breakdown update instantly. All data is saved automatically.</div>
+      </div>
+      <div>
+        <div style="font-size:9px;color:var(--text-3);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px;">Label — Epilogue 500 · caps · wide tracking</div>
+        <div style="font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:var(--text-3);">Accommodation · Jul 15, 2024</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 08 UI MOCKUP -->
+  <section class="sec" id="mockup">
+    <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">UI Mockup — Target Design</h2></div>
+
+    <div class="mockup">
+      <div class="mockup-bar">
+        <div class="dot-r"></div><div class="dot-a"></div><div class="dot-g"></div>
+        <div style="flex:1;text-align:center;font-size:10px;color:var(--text-3);">Trip Tally — Tokyo 2024</div>
+      </div>
+      <div class="mockup-body">
+        <!-- Header -->
+        <div class="mock-header">
+          <div>
+            <div class="mock-title">Trip <span>Tally</span></div>
+            <div style="font-size:9px;color:var(--text-3);margin-top:2px;letter-spacing:0.08em;">TOKYO 2024 · 7 NIGHTS</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="mock-badge"><div style="width:5px;height:5px;border-radius:50%;background:var(--teal);"></div>$1,247 spent</div>
+            <div style="background:var(--bg-4);border:1px solid var(--border);border-radius:4px;padding:5px 10px;font-size:9px;color:var(--text-2);">+ New Trip</div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="mock-stat-row">
+          <div class="mock-stat">
+            <div class="mock-stat-val">$1,247<span>.50</span></div>
+            <div class="mock-stat-label">Total Spent</div>
+          </div>
+          <div class="mock-stat">
+            <div class="mock-stat-val" style="color:var(--amber);">$752<span>.50</span></div>
+            <div class="mock-stat-label">Remaining</div>
+          </div>
+          <div class="mock-stat">
+            <div class="mock-stat-val" style="color:var(--teal);">12</div>
+            <div class="mock-stat-label">Expenses</div>
+          </div>
+        </div>
+
+        <!-- Budget bar -->
+        <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:9px;color:var(--text-3);letter-spacing:0.1em;text-transform:uppercase;">Budget — $2,000</div>
+            <div style="font-size:9px;color:var(--amber);">62% used</div>
+          </div>
+          <div style="height:4px;background:var(--bg-4);border-radius:2px;overflow:hidden;">
+            <div style="width:62%;height:100%;background:linear-gradient(90deg,var(--teal),var(--amber));border-radius:2px;"></div>
+          </div>
+        </div>
+
+        <!-- Form -->
+        <div class="mock-form">
+          <div class="mock-input">Hotel Shinjuku...</div>
+          <div class="mock-input">$124.50</div>
+          <div class="mock-input">🏨 Accommodation</div>
+          <div class="mock-btn" style="padding:6px 0;font-size:11px;display:flex;align-items:center;justify-content:center;">+</div>
+        </div>
+
+        <!-- List -->
+        <div class="mock-list">
+          <div class="mock-item">
+            <div><div class="mock-item-name">Hotel Shinjuku — Night 3</div><div class="mock-item-cat">🏨 Accommodation · Jul 17</div></div>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="mock-item-amt">$124.50</div><div style="font-size:9px;color:var(--red);cursor:pointer;">✕</div></div>
+          </div>
+          <div class="mock-item" style="border-color:var(--border-2);">
+            <div><div class="mock-item-name">Tsukiji Market lunch</div><div class="mock-item-cat">🍜 Food & Drink · Jul 17</div></div>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="mock-item-amt" style="color:var(--amber);">$28.00</div><div style="font-size:9px;color:var(--red);cursor:pointer;">✕</div></div>
+          </div>
+          <div class="mock-item">
+            <div><div class="mock-item-name">Suica card top-up</div><div class="mock-item-cat">🚇 Transport · Jul 16</div></div>
+            <div style="display:flex;align-items:center;gap:10px;"><div class="mock-item-amt">$20.00</div><div style="font-size:9px;color:var(--red);cursor:pointer;">✕</div></div>
+          </div>
+          <div style="text-align:center;padding:8px;font-size:10px;color:var(--text-3);">+ 9 more expenses</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 ROADMAP -->
+  <section class="sec" id="roadmap">
+    <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">Implementation Roadmap</h2></div>
+
+    <div class="arch">
+      <div class="arch-row c1">
+        <div class="arch-cell" style="background:rgba(45,212,191,0.04);">
+          <div class="arch-cell-label">Phase 1 — Foundation (do first)</div>
+          <div class="arch-cell-title">Tooling + Structure + Bug Fixes</div>
+          <div style="font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.7;">
+            Migrate from CRA to <strong style="color:var(--text-1);">Vite</strong> (10× faster dev server, smaller build).
+            Split App.js into individual component files.
+            Fix <code style="color:var(--red);font-size:10px;">key={item.name}</code> → <code style="color:var(--teal);font-size:10px;">key={item.id}</code>.
+            Remove unused packages (axios, @fortawesome).
+            Add input validation to the form.
+            Install design tokens (CSS variables) in index.css.
+          </div>
+          <div class="arch-pills" style="margin-top:10px;">
+            <span class="apill t">Vite</span><span class="apill">Component split</span><span class="apill">Bug fixes</span><span class="apill">CSS tokens</span>
+          </div>
+        </div>
+      </div>
+      <div class="arch-row c1">
+        <div class="arch-cell" style="background:rgba(245,158,11,0.04);">
+          <div class="arch-cell-label">Phase 2 — Core Upgrades (highest impact)</div>
+          <div class="arch-cell-title">Persistence + Hooks + Data Shape</div>
+          <div style="font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.7;">
+            Build <code style="color:var(--teal);font-size:10px;">useLocalStorage</code> and <code style="color:var(--teal);font-size:10px;">useExpenses</code> custom hooks.
+            Migrate all state into the hooks. Add <strong style="color:var(--text-1);">date</strong> field to expense objects.
+            Add <strong style="color:var(--text-1);">unique ID</strong> generation (crypto.randomUUID).
+            Implement full CRUD including inline edit.
+            Add <strong style="color:var(--text-1);">multi-currency</strong> via useCurrency + Intl.NumberFormat.
+          </div>
+          <div class="arch-pills" style="margin-top:10px;">
+            <span class="apill a">useLocalStorage</span><span class="apill a">useExpenses</span><span class="apill">Inline edit</span><span class="apill">Currency</span>
+          </div>
+        </div>
+      </div>
+      <div class="arch-row c1">
+        <div class="arch-cell" style="background:rgba(167,139,250,0.04);">
+          <div class="arch-cell-label">Phase 3 — New Features</div>
+          <div class="arch-cell-title">Multi-Trip + Budget + Charts + Export</div>
+          <div style="font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.7;">
+            Add <strong style="color:var(--text-1);">TripSelector</strong> component and trip management.
+            Build <strong style="color:var(--text-1);">BudgetMeter</strong> with SVG progress arc.
+            Integrate <strong style="color:var(--text-1);">Recharts</strong> for spending visualisations.
+            Add search + sort + category filter to ExpenseList.
+            Implement CSV export utility.
+          </div>
+          <div class="arch-pills" style="margin-top:10px;">
+            <span class="apill v">Multi-trip</span><span class="apill v">Budget meter</span><span class="apill v">Recharts</span><span class="apill">Search</span><span class="apill">CSV export</span>
+          </div>
+        </div>
+      </div>
+      <div class="arch-row c1">
+        <div class="arch-cell">
+          <div class="arch-cell-label">Phase 4 — Polish</div>
+          <div class="arch-cell-title">Visual redesign + Accessibility + Tests</div>
+          <div style="font-size:11px;color:var(--text-2);margin-top:8px;line-height:1.7;">
+            Apply full design system (fonts, tokens, dark mode).
+            Add semantic HTML, ARIA labels, keyboard navigation.
+            Write unit tests for calculations.js, validators.js, and useExpenses hook.
+            Add EmptyState component with onboarding copy.
+            Add toast notifications for add/delete actions.
+          </div>
+          <div class="arch-pills" style="margin-top:10px;">
+            <span class="apill t">Design system</span><span class="apill">Accessibility</span><span class="apill">Tests</span><span class="apill">Toast</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 COMPARISON -->
+  <section class="sec" id="compare">
+    <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Before vs After</h2></div>
+
+    <table class="comp-table">
+      <thead>
+        <tr><th style="width:200px;">Dimension</th><th>Current App.js</th><th>Refactored Version</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="fn">File organisation</td><td><span class="cx">✗</span> 1 monolithic file</td><td><span class="ck">✓</span> 15+ focused files, feature-based</td></tr>
+        <tr><td class="fn">Key prop bug</td><td><span class="cx">✗</span> key={item.name} — wrong</td><td><span class="ck">✓</span> key={item.id} — correct</td></tr>
+        <tr><td class="fn">Input validation</td><td><span class="cx">✗</span> Empty string check only</td><td><span class="ck">✓</span> Amount, description, type guards</td></tr>
+        <tr><td class="fn">Data persistence</td><td><span class="cx">✗</span> Lost on refresh</td><td><span class="ck">✓</span> Auto-saved to localStorage</td></tr>
+        <tr><td class="fn">Multiple trips</td><td><span class="cx">✗</span> Single list only</td><td><span class="ck">✓</span> Unlimited named trips</td></tr>
+        <tr><td class="fn">Budget tracking</td><td><span class="cx">✗</span> Not present</td><td><span class="ck">✓</span> Budget + animated progress arc</td></tr>
+        <tr><td class="fn">Charts</td><td><span class="cx">✗</span> Text totals only</td><td><span class="ck">✓</span> Donut + bar chart (Recharts)</td></tr>
+        <tr><td class="fn">Search & filter</td><td><span class="cx">✗</span> Not present</td><td><span class="ck">✓</span> Keyword search, category filter, sort</td></tr>
+        <tr><td class="fn">Currency support</td><td><span class="cx">✗</span> Not present</td><td><span class="ck">✓</span> 20+ currencies, Intl formatting</td></tr>
+        <tr><td class="fn">Inline edit</td><td><span class="cx">✗</span> Delete only</td><td><span class="ck">✓</span> Click to edit any field</td></tr>
+        <tr><td class="fn">Export</td><td><span class="cx">✗</span> Not present</td><td><span class="ck">✓</span> One-click CSV download</td></tr>
+        <tr><td class="fn">Dark / light mode</td><td><span class="cx">✗</span> Not present</td><td><span class="ck">✓</span> System default + manual toggle</td></tr>
+        <tr><td class="fn">Accessibility</td><td><span class="cx">✗</span> No labels, no ARIA</td><td><span class="ck">✓</span> Semantic HTML, ARIA, keyboard nav</td></tr>
+        <tr><td class="fn">State management</td><td><span class="cp">△</span> Prop drilling only</td><td><span class="ck">✓</span> Custom hooks, clean separation</td></tr>
+        <tr><td class="fn">Tests</td><td><span class="cx">✗</span> Zero</td><td><span class="ck">✓</span> Utils + hooks unit tested</td></tr>
+        <tr><td class="fn">Bundle tool</td><td><span class="cp">△</span> CRA (slow, heavy)</td><td><span class="ck">✓</span> Vite (fast, lean)</td></tr>
+        <tr><td class="fn">Unused deps</td><td><span class="cx">✗</span> axios, @fortawesome</td><td><span class="ck">✓</span> Removed, clean package.json</td></tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top:28px;padding:22px;border:1px solid rgba(45,212,191,0.18);border-radius:8px;background:rgba(45,212,191,0.04);">
+      <div style="font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--teal);margin-bottom:10px;">Bottom Line</div>
+      <div style="font-family:var(--font-head);font-size:18px;font-weight:600;color:var(--text-1);line-height:1.4;">
+        The refactor turns a demo into a <span style="color:var(--teal);">shippable product.</span> Every line of existing logic is preserved — the upgrade is entirely additive.
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+const sections = document.querySelectorAll('section[id], div[id]');
+const navItems = document.querySelectorAll('.nav-item');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navItems.forEach(n => n.classList.remove('active'));
+      const a = document.querySelector(`.nav-item[href="#${e.target.id}"]`);
+      if (a) a.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
